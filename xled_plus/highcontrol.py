@@ -32,6 +32,29 @@ log = logging.getLogger(__name__)
 TIME_FORMAT = "%H:%M:%S"
 SHORT_TIME_FORMAT = "%H:%M"
 
+#: Maximum length of a movie name accepted by the Twinkly device.
+#: Names longer than this are rejected by the device with HTTP 400
+#: on /xled/v1/movies/new. (Observed Dec 2026: "custom_candycane",
+#: 16 characters, was rejected on every upload, while
+#: "custom_rainbow", 14 characters, and "custom_glow", 11 characters,
+#: upload fine. The 15-character bound is inferred from that
+#: evidence: 14 works, 16 does not.)
+MAX_MOVIE_NAME_LENGTH = 15
+
+
+def _check_movie_name(name):
+    """Raise ValueError when a movie name is too long for the device.
+
+    Without this the name reaches the device, which answers with a
+    bare HTTP 400 on /xled/v1/movies/new and no explanation. Failing
+    here, before any upload, says what is wrong and where.
+    """
+    if name and len(name) > MAX_MOVIE_NAME_LENGTH:
+        raise ValueError(
+            "Movie name %r is %d characters; the Twinkly device rejects "
+            "movie names longer than %d characters (HTTP 400 on "
+            "/xled/v1/movies/new)" % (name, len(name), MAX_MOVIE_NAME_LENGTH))
+
 
 # Should be in util.py
 def seconds_after_midnight_from_string(timestr, form):
@@ -314,6 +337,7 @@ class HighControlInterface(ControlInterface):
                     return False
         else:
             assert fps
+            _check_movie_name(name)
             movie = movie_or_id
             numframes = movie.seek(0, 2) // (self.led_bytes * self.num_leds)
             movie.seek(0)
@@ -357,6 +381,7 @@ class HighControlInterface(ControlInterface):
         :param str name: name of uploaded movie
         :rtype: int
         """
+        _check_movie_name(name)
         numframes = movie.seek(0, 2) // (self.led_bytes * self.num_leds)
         movie.seek(0)
         if self.family == "D" or self.version < (2, 5, 6):
