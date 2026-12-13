@@ -1,20 +1,22 @@
 #!/usr/bin/python3
 
 """
-xled_plus.xled_colorcontrol
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
+xled_plus.gui.xled_colorcontrol
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Author: Anders Holst (anders.holst@ri.se), 2024
 
 Graphical user interface for creating, previewing and uploading
 dynamic color effects to your led lights.
 
-This is the main entrypoint. Run it with from the shell as
-  python3 -m xled_plus.xled_colorcontrol
+This is the main entrypoint. Run it from the shell as
+  python3 -m xled_plus.gui.xled_colorcontrol
+or (when installed):
+  xled-colorcontrol
 
 """
 
-from xled_plus.colorcontrol import *
+from xled_plus.gui.colorcontrol import *
 from xled_plus.highcontrol import HighControlInterface
 from xled_plus.multicontrol import MultiHighControlInterface
 from xled_plus.discoverall import *
@@ -50,7 +52,10 @@ def make_control_list():
     return ctrlst
 
 
-if __name__ == '__main__':
-
+def main():
     cc = ColorControl(make_control_list(), effect_dict)
     cc.start_event_loop()
+
+
+if __name__ == '__main__':
+    main()

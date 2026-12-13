@@ -48,7 +48,7 @@ def setup_control():
     ips = []
     print("Arguments: " + str(argv))
     while True:
-        arg = get_matching_arg("^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$")
+        arg = get_matching_arg(r"^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$")
         if arg:
             ips.append(arg)
         else:

@@ -46,9 +46,12 @@ or greenish - without the need to go to RGBW.
 
 led_gamma = 1.0
 
-led_brightness = [0.35, 0.50, 0.15]
+led_brightness = [0.32, 0.50, 0.18]
 
-led_balance = [0.9, 1.0, 0.6]
+led_cutoff = 0.60  # None tracks led_brightness[1]; >= 1.0 or False disables cutoff
+
+#led_balance = [0.9, 1.0, 0.6]
+led_balance = [1.0, 1.0, 0.7]
 
 col_styles_dict = {
     "3col": [0.0, 1.0 / 6.0, 2.0 / 6.0, 3.0 / 6.0, 4.0 / 6.0, 5.0 / 6.0, 1.0],
@@ -117,6 +120,78 @@ def get_color_style():
     """
     global col_style
     return col_style
+
+
+def set_white_balance(r, g=None, b=None):
+    """
+    Set the RGB white balance scaling factors (each in 0.0 - 1.0) so that
+    rgb_color(1, 1, 1) appears neutral white on the LED device.
+
+    Accepts either three floats (r, g, b) or a 3-element sequence.
+
+    :rtype: list
+    """
+    global led_balance
+    if g is None and b is None:
+        r, g, b = r
+    led_balance = [max(0.0, min(1.0, float(c))) for c in (r, g, b)]
+    return list(led_balance)
+
+
+def get_white_balance():
+    """
+    Return the current RGB white balance scaling factors as a list [r, g, b].
+
+    :rtype: list
+    """
+    global led_balance
+    return list(led_balance)
+
+
+def set_led_brightness(r, g=None, b=None):
+    """
+    Set the perceived RGB brightness weights (normalized to sum to 1.0).
+    Accepts either three floats (r, g, b) or a 3-element sequence.
+
+    :rtype: list
+    """
+    global led_brightness
+    if g is None and b is None:
+        r, g, b = r
+    vals = [max(1e-4, float(c)) for c in (r, g, b)]
+    s = sum(vals)
+    led_brightness = [c / s for c in vals]
+    return list(led_brightness)
+
+
+def get_led_brightness():
+    """
+    Return the current RGB brightness weights as a list [r, g, b].
+
+    :rtype: list
+    """
+    global led_brightness
+    return list(led_brightness)
+
+
+def set_led_cutoff(val):
+    """
+    Set the equilight saturation cutoff threshold for bright hues (yellow/cyan).
+    - None: track led_brightness[1] (default, truncates yellow/cyan corners)
+    - False or >= 1.0: disable cutoff (full saturation up to the gamut boundary)
+    - float in (0, 1): custom cutoff level
+    """
+    global led_cutoff
+    led_cutoff = val
+    return led_cutoff
+
+
+def get_led_cutoff():
+    """
+    Return the current equilight cutoff setting (None, False, or float).
+    """
+    global led_cutoff
+    return led_cutoff
 
 
 def rgb_color(r, g, b):
@@ -199,17 +274,15 @@ def hsl_color(h, s, l):
     ir = 1.0 / led_balance[0]
     ig = 1.0 / led_balance[1]
     ib = 1.0 / led_balance[2]
-    irg = min(ir, ig)
-    irb = min(ir, ib)
-    igb = min(ig, ib)
+    wr, wg, wb = led_brightness
     iramp = [
-        (0, 0, ib),
-        (0, igb / 2, igb / 2),
-        (0, ig, 0),
-        (irg / 2, irg / 2, 0),
-        (ir, 0, 0),
-        (irb / 2, 0, irb / 2),
-        (0, 0, ib),
+        (0, 0, 1.0 / wb),
+        (0, 1.0 / (wg + wb), 1.0 / (wg + wb)),
+        (0, 1.0 / wg, 0),
+        (1.0 / (wr + wg), 1.0 / (wr + wg), 0),
+        (1.0 / wr, 0, 0),
+        (1.0 / (wr + wb), 0, 1.0 / (wr + wb)),
+        (0, 0, 1.0 / wb),
     ]
     i = 0
     while h > hramp[i + 1]:
@@ -228,13 +301,17 @@ def hsl_color(h, s, l):
             t2 = l
     else:
         br = color_brightness(r, g, b)
-        # make the hue get its maximum dynamic saturation, up till maximum green, then linearly decreasing
+        # make the hue get its maximum dynamic saturation, up till cutoff, then linearly decreasing
         e = max(r, g, b)
-        p = min(
-            1.0,
-            (1.0 - ll / e) / (1.0 - br),
-            (1.0 - ll * led_balance[1]) / (1.0 - led_brightness[1]),
-        )
+        cutoff = led_brightness[1] if led_cutoff is None else led_cutoff
+        if cutoff is False or cutoff >= 1.0:
+            p = min(1.0, (1.0 - ll / e) / (1.0 - br))
+        else:
+            p = min(
+                1.0,
+                (1.0 - ll / e) / (1.0 - br),
+                (1.0 - ll * led_balance[1]) / (1.0 - cutoff),
+            )
         t1 = ll * p / ((br - e) * p + e)
         t2 = max(0.0, ll - t1 * br)
     t1 = s * t1

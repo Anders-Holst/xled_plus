@@ -28,17 +28,10 @@ the movie will seamlessly return to the first frame.
 import sys
 import time
 
-if sys.version_info.major == 2:
-    from threading import _Timer
-
-    TimerX = _Timer
-else:
-    from threading import Timer
-
-    TimerX = Timer
+from threading import Timer
 
 
-class RepeatedTimer(TimerX):
+class RepeatedTimer(Timer):
     def run(self):
         lasttime = time.time()
         self.function(*self.args, **self.kwargs)

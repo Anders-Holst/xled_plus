@@ -2,12 +2,13 @@ __version__ = '0.1.37'
 
 _classifiers = [
     'Development Status :: 4 - Beta',
-    'Programming Language :: Python :: 2.7',
-    'Programming Language :: Python :: 3.6',
-    'Programming Language :: Python :: 3.7',
+    'Programming Language :: Python :: 3',
     'Programming Language :: Python :: 3.8',
     'Programming Language :: Python :: 3.9',
     'Programming Language :: Python :: 3.10',
+    'Programming Language :: Python :: 3.11',
+    'Programming Language :: Python :: 3.12',
+    'Programming Language :: Python :: 3.13',
     'Intended Audience :: Developers',
     'License :: OSI Approved :: MIT License',
     'Topic :: Software Development :: Libraries',
@@ -31,13 +32,22 @@ def _run_setup():
         author='Anders Holst',
         author_email='anders.holst@ri.se',
         url='https://github.com/Anders-Holst/xled_plus',
-        packages=['xled_plus', 'xled_plus.samples'],
+        packages=['xled_plus', 'xled_plus.samples', 'xled_plus.gui'],
         description='Addons to the XLED package for controling Twinkly LED lights',
         long_description=readme,
         license='MIT',
         classifiers=_classifiers,
         keywords=['xled','twinkly','light-effects'],
         install_requires=['xled'],
+        extras_require={
+            'gui': ['colorsphere', 'matplotlib'],
+        },
+        entry_points={
+            'console_scripts': [
+                'xled-colorcontrol = xled_plus.gui.xled_colorcontrol:main',
+                'xled-colorpicker = xled_plus.gui.xled_colorpicker:main',
+            ],
+        },
     )
 
 

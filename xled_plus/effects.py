@@ -218,6 +218,144 @@ class GlowCP(GlowEffect):
 
 
 """
+Trajectory glowing effect
+
+A generalization of GlowEffect where each LED queries a callback function for
+its next target color, sampled uniformly from a rhomb (diamond) distribution
+around a time-varying (mean_hue, mean_sat, mean_light) trajectory.
+Supports seamless movie looping as well as interactive real-time tweaking.
+"""
+
+
+class CallbackGlowbit:
+    def __init__(self, colfunc, steps, initstep=False, loop=False):
+        self.count = 0
+        self.lastcol = (0, 0, 0)
+        self.nextcol = (0, 0, 0)
+        self.loop = loop
+        self.currind = initstep if initstep else steps
+        self.steps = steps
+        self.colfunc = colfunc
+        if self.loop:
+            self.initcol1 = self.colfunc()
+            self.initcol2 = self.colfunc()
+            self.lastcol = self.initcol1
+            self.nextcol = self.initcol2
+
+    def getnext(self):
+        if self.currind >= self.steps:
+            self.lastcol = self.nextcol
+            if self.loop and self.count + self.steps >= self.loop:
+                self.nextcol = self.initcol2
+            elif self.loop and self.count + 2 * self.steps >= self.loop:
+                self.nextcol = self.initcol1
+            else:
+                self.nextcol = self.colfunc()
+            self.currind = 0
+        self.currind += 1
+        self.count += 1
+        return blendcolors(self.lastcol, self.nextcol, float(self.currind) / self.steps)
+
+
+class TrajectoryGlowEffect(GlowEffect):
+    """
+    GlowEffect variant that samples target colors uniformly from a rhomb-shaped
+    distribution centered at (mean_hue, mean_sat, mean_light) with half-widths
+    (h_amp, l_amp).
+
+    The color trajectory is updated once per frame via `update_trajectory(t)`,
+    which can be left empty (for interactive real-time tweaking), supplied via
+    `trajfunc(effect, t)`, or overridden in a subclass.
+    """
+    def __init__(
+        self,
+        ctr,
+        mean_hue=0.0,
+        mean_sat=1.0,
+        mean_light=0.0,
+        h_amp=0.06,
+        l_amp=0.7,
+        cycles=None,
+        fps=18,
+        trajfunc=None,
+        name="TrajectoryGlow",
+    ):
+        if cycles is None:
+            cycles = [3, 6]
+        super().__init__(ctr, cols=None, bend=1, cycles=cycles, fps=fps, name=name)
+        self.preferred_fps = fps
+        self.mean_hue = mean_hue
+        self.mean_sat = mean_sat
+        self.mean_light = mean_light
+        self.h_amp = h_amp
+        self.l_amp = l_amp
+        self.trajfunc = trajfunc
+        self.curframe = 0
+
+    def reset(self, numframes=False):
+        self.curframe = 0
+        self.update_trajectory(0.0)
+        if isinstance(self.cycles, int):
+            steps = [self.cycles]
+        elif numframes:
+            steps = [
+                n for n in range(self.cycles[0], self.cycles[-1] + 1)
+                if numframes % n == 0
+            ]
+            if not steps:
+                steps = list(range(self.cycles[0], self.cycles[-1] + 1))
+        else:
+            steps = list(range(self.cycles[0], self.cycles[-1] + 1))
+        pr1 = 13 if len(steps) % 13 != 0 else 7
+        pr2 = 11 if len(steps) % 11 != 0 else 7
+        self.glowarray = [
+            CallbackGlowbit(
+                self.get_random_color,
+                steps[(i * pr1) % len(steps)],
+                (i * pr2) % steps[(i * pr1) % len(steps)],
+                numframes,
+            )
+            for i in range(self.ctr.num_leds)
+        ]
+
+    def update_trajectory(self, t):
+        """
+        Called once per frame with elapsed time `t` (in seconds).
+        Override in a subclass or pass `trajfunc(effect, t)` to animate
+        parameters over time. By default does nothing.
+        """
+        if self.trajfunc:
+            self.trajfunc(self, t)
+
+    def get_random_color(self):
+        """
+        Samples a color uniformly from the rhomb:
+            |dh / h_amp| + |dl / l_amp| <= 1
+        centered at (mean_hue, mean_sat, mean_light).
+        """
+        if self.mean_light <= -1.0 and self.l_amp <= 0.0:
+            return (0, 0, 0)
+
+        r1 = random.random()
+        r2 = random.random()
+        u = r1 + r2 - 1.0
+        v = r1 - r2
+        dh = u * self.h_amp
+        dl = v * self.l_amp
+
+        h = (self.mean_hue + dh) % 1.0
+        l = max(-1.0, min(1.0, self.mean_light + dl))
+        return hsl_color(h, self.mean_sat, l)
+
+    def getnext(self):
+        t = self.curframe / self.preferred_fps
+        self.update_trajectory(t)
+        pat = self.ctr.make_func_pattern(lambda i: self.glowarray[i].getnext())
+        self.curframe += 1
+        return pat
+
+
+"""
 Sparkling effect
 
 Similar to the Bright Twinkle effect in the app, but more versatile.

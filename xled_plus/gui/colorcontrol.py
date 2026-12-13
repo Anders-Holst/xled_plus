@@ -12,15 +12,22 @@ Use instead "xled_plus.xled_colorcontrol" to launch it.
 
 """
 
-from colorsphere.colorsphere import ColorSphere
-from colorsphere.colorwidgets import gray, CCText, CCSample, CCEffect, CCButton, CCGlyph
-from colorsphere.windowmgr import WindowMgr
+try:
+    from colorsphere.colorsphere import ColorSphere
+    from colorsphere.colorwidgets import gray, CCText, CCSample, CCEffect, CCButton, CCGlyph
+    from colorsphere.windowmgr import WindowMgr
+except ImportError:
+    raise SystemExit(
+        "GUI features require 'colorsphere'. "
+        "Please install it with: pip install 'xled_plus[gui]'"
+    )
 from xled_plus.ledcolor import hsl_color
 
 from tkinter import filedialog
 import sys
 import os
 import re
+import ast
 
 
 def tupleadd(x, y, mul=1):
@@ -427,8 +434,8 @@ class ColorControl:
                     m = re.match("colors = (.*)\n", ln)
                     if m:
                         try:
-                            colors = eval(m.group(1))
-                        except BaseException:
+                            colors = ast.literal_eval(m.group(1))
+                        except Exception:
                             print("internal_load: Failed to interpret color list")
                             colors = False
             ln = f.readline()
@@ -440,9 +447,8 @@ class ColorControl:
     def load(self, data=None):
         file = filedialog.askopenfilename()
         if file:
-            f = open(file, "r")
-            dic = self.internal_load(f)
-            f.close()
+            with open(file, "r") as f:
+                dic = self.internal_load(f)
             if dic:
                 self.stop_effects()
                 self.clear_samples()
@@ -481,16 +487,14 @@ class ColorControl:
         if eff:
             file = filedialog.asksaveasfilename()
             if file:
-                f = open(file, "w")
-                name = self.running.effect_name if self.running else eff.label
-                self.internal_save(f, name, eff.label, eff.data[1], cols)
-                try:
-                    mode = os.fstat(f.fileno()).st_mode
-                    os.fchmod(f.fileno(), mode | 0o111)
-                except BaseException:
-                    print("save: Failed to change file mode bits")
-                    None
-                f.close()
+                with open(file, "w") as f:
+                    name = self.running.effect_name if self.running else eff.label
+                    self.internal_save(f, name, eff.label, eff.data[1], cols)
+                    try:
+                        mode = os.fstat(f.fileno()).st_mode
+                        os.fchmod(f.fileno(), mode | 0o111)
+                    except Exception:
+                        print("save: Failed to change file mode bits")
 
     def toggle_on_off(self, data=None):
         if self.rtmode or self.running:

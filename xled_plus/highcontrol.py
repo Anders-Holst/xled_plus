@@ -32,6 +32,7 @@ log = logging.getLogger(__name__)
 TIME_FORMAT = "%H:%M:%S"
 SHORT_TIME_FORMAT = "%H:%M"
 
+MAX_MOVIE_NAME_LENGTH = 15
 
 # Should be in util.py
 def seconds_after_midnight_from_string(timestr, form):
@@ -44,6 +45,13 @@ def date_from_seconds_after_midnight(seconds):
     then = (now.replace(hour=0, minute=0, second=0, microsecond=0) +
             datetime.timedelta(seconds=seconds))
     return then
+
+
+def trunc_movie_name(name):
+    if name and len(name) > MAX_MOVIE_NAME_LENGTH:
+        return name[0:MAX_MOVIE_NAME_LENGTH]
+    else:
+        return name
 
 
 class HighControlInterface(ControlInterface):
@@ -88,7 +96,7 @@ class HighControlInterface(ControlInterface):
         :raises ApplicationError: on application error
         :raises HighInterfaceError: on error during update
         """
-        twostage = self.fimware_num_stages() == 2
+        twostage = self.firmware_num_stages() == 2
         if twostage:
             assert stage1
         else:
@@ -220,9 +228,9 @@ class HighControlInterface(ControlInterface):
         :param str password: password to use
         """
         if self.version < (2, 4, 30):
-            super(HighControlInterface, self).set_network_mode_station(ssid,passwd)
+            super(HighControlInterface, self).set_network_mode_station(ssid,password)
         else:
-            super(HighControlInterface, self).set_network_mode_station_v2(ssid,passwd)
+            super(HighControlInterface, self).set_network_mode_station_v2(ssid,password)
 
     def turn_on(self):
         """
@@ -328,7 +336,7 @@ class HighControlInterface(ControlInterface):
                         self.set_mode("off")
                     self.delete_movies()
                 self.set_movies_new(
-                    name,
+                    trunc_movie_name(name),
                     str(uuid.uuid4()),
                     self.led_profile.lower() + "_raw",
                     self.num_leds,
@@ -376,7 +384,7 @@ class HighControlInterface(ControlInterface):
             if self.curr_mode == "movie":
                 oldid = self.get_movies_current()["id"]
             res = self.set_movies_new(
-                name,
+                trunc_movie_name(name),
                 str(uuid.uuid4()),
                 self.led_profile.lower() + "_raw",
                 self.num_leds,

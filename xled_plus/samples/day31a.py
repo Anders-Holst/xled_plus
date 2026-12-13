@@ -92,9 +92,4 @@ if __name__ == '__main__':
     ctr = setup_control()
     ctr.adjust_layout_aspect(1.0)  # How many times wider than high is the led installation?
     eff = FireworksScene(ctr)
-    oldmode = ctr.get_mode()["mode"]
-    eff.launch_rt()
-    print("Started continuous effect - press Return to stop it")
-    input()
-    eff.stop_rt()
-    ctr.set_mode(oldmode)
+    eff.launch_movie()

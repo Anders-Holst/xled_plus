@@ -8,7 +8,7 @@ def discover_all():
     while True:
         try:
             lst.append(next(dd))
-        except DiscoverTimeout:
+        except (DiscoverTimeout, StopIteration):
             return lst
 
 def checksyncmode(ip):
@@ -28,12 +28,13 @@ def controldict(devlst):
     for dev in devlst:
         ip = dev.ip_address
         (name, mode, uid) = checksyncmode(ip)
-        if uid and uid not in dic:
-            dic[uid] = []
-        if mode == 'master':
-            dic[uid].insert(0, ip)
-        elif mode == 'slave':
-            dic[uid].append(ip)
+        if uid:
+            if uid not in dic:
+                dic[uid] = []
+            if mode == 'master':
+                dic[uid].insert(0, ip)
+            elif mode == 'slave':
+                dic[uid].append(ip)
         else:
             dic[name] = [ip]
     return dic

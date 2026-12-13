@@ -18,7 +18,13 @@ ip-address of your leds, you can provide it as an extra argument and it
 will not have to search for it.
 """
 
-from colorsphere.colorsphere import ColorPicker
+try:
+    from colorsphere.colorsphere import ColorPicker
+except ImportError:
+    raise SystemExit(
+        "xled-colorpicker requires 'colorsphere'. "
+        "Please install it with: pip install 'xled_plus[gui]'"
+    )
 from xled_plus.ledcolor import hsl_color, get_color_style, set_color_style
 from xled_plus.highcontrol import HighControlInterface
 from xled.discover import discover
@@ -86,8 +92,7 @@ class XledColorPicker:
             self.cp.win.fig.canvas.start_event_loop(0)
             # self.cp.win.start_event_loop()
 
-if __name__ == '__main__':
-
+def main():
     noset = False
     rgb = False
     hsl = False
@@ -99,9 +104,13 @@ if __name__ == '__main__':
             rgb = True
         elif arg == "hsl":
             hsl = True
-        elif arg.replace(".","").isdigit():
+        elif arg.replace(".", "").isdigit():
             host = arg
     if not host:
         host = discover().ip_address
     ctr = HighControlInterface(host)
     XledColorPicker(ctr).launch(from_shell=True, printhsl=hsl, printrgb=rgb, noset=noset)
+
+
+if __name__ == '__main__':
+    main()
