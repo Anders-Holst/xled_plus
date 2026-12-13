@@ -1,5 +1,10 @@
-from .sample_setup import *
+"""
+Spectrum
 
+Rotating spectrum.
+"""
+
+from xled_plus.samples.sample_setup import *
 
 ctr = setup_control()
 ctr.show_movie(

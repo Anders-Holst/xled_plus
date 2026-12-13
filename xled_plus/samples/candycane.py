@@ -1,6 +1,7 @@
 """
-Day 11 mod: Candy Cane
-Daily effect, December 11 Modified to resemble a Candy Cane pattern
+Candy Cane
+
+Moving gradient effect modified to resemble a Candy Cane pattern
 
 Red and white sweeping diagonally over the lights.
 
