@@ -1,4 +1,4 @@
-__version__ = '0.1.37'
+__version__ = '0.2.0'
 
 _classifiers = [
     'Development Status :: 4 - Beta',
@@ -40,7 +40,7 @@ def _run_setup():
         keywords=['xled','twinkly','light-effects'],
         install_requires=['xled'],
         extras_require={
-            'gui': ['colorsphere', 'matplotlib'],
+            'gui': ['colorsphere>=0.1.3', 'matplotlib'],
         },
         entry_points={
             'console_scripts': [
