@@ -869,11 +869,11 @@ class ColorMeanderEffect(Effect):
 
     def reset(self, numframes):
         self.pat = self.ctr.make_func_pattern(lambda i: hsl_color(0, 0, 1))
-        self.cm = ColorMeander()
-        if numframes:
-            self.cm.steplen *= 10
-            self.cm.noiselev *= 3
-            self.preferred_fps /= 10
+        scale = 2.0 / self.preferred_fps if self.preferred_fps > 0 else 1.0
+        speed = 0.01 * scale
+        noise = 0.15 * (scale ** 0.5)
+        loop = numframes if numframes else False
+        self.cm = ColorMeander(speed=speed, noise=noise, loop=loop)
         if self.style == "solid":
             self.updatefunc = self.update_solid
         elif self.style == "sequence":
@@ -886,10 +886,10 @@ class ColorMeanderEffect(Effect):
         elif self.style == "tandem":
             self.updatefunc = self.update_tandem
         elif self.style == "multi":
-            self.cms = [ColorMeander() for i in range(3)]
+            self.cms = [ColorMeander(speed=speed, noise=noise, loop=loop) for i in range(3)]
             self.updatefunc = self.update_multi
         elif self.style == "blend":
-            self.cm2 = ColorMeander()
+            self.cm2 = ColorMeander(speed=speed, noise=noise, loop=loop)
             self.props = [random.random() for i in range(self.ctr.num_leds)]
             self.updatefunc = self.update_blend
         else:

@@ -248,23 +248,55 @@ class VaryingAngleGradientSequence(GradientSequence, VaryingAngleSequence):
 
 
 class MeanderingSequence(VaryingAngleSequence):
-    def __init__(self, ctr, fixangle=False, name="MeanderingSequence"):
+    def __init__(
+        self,
+        ctr,
+        fixangle=False,
+        fps=2,
+        frames=800,
+        start=(0.0, 0.0, 0.0),
+        veclen=200,
+        step_iter=1,
+        name="MeanderingSequence",
+    ):
         super(MeanderingSequence, self).__init__(ctr, self.getcolor, 0.0, 1.0, fixangle, name=name)
         self.fixangle = fixangle
         self.initialize(1.0)
-        self.cm = ColorMeander("sphere")
-        self.colvec = [self.cm.get()] * 200
-        self.iter = 1
-        self.init_fps(2)
-        self.preferred_frames = 800
+        self.base_mangle_steplen = self.mangle.steplen
+        self.base_mangle_noiselev = self.mangle.noiselev
+        self.start = start
+        self.veclen = veclen
+        self.cm = ColorMeander("sphere", start=self.start)
+        self.colvec = [self.cm.get()] * self.veclen
+        self.iter = step_iter
+        self.init_fps(fps)
+        self.preferred_frames = frames
 
     def reset(self, numframes):
         self.currpos = 0.5
-        if numframes:
-            self.mangle.steplen *= 10
-            self.mangle.noiselev *= 3
-            self.iter = 9
-            self.preferred_fps /= 10
+        loop_cm = numframes * self.iter if numframes else False
+        self.cm = ColorMeander("sphere", start=self.start, loop=loop_cm)
+        if numframes and self.cm.loop_pts is not None:
+            # Pre-fill colvec from the end of the closed loop so frame N == frame 0
+            npts = len(self.cm.loop_pts)
+            self.colvec = [
+                self.cm.xyz_color(*self.cm.loop_pts[(npts - k) % npts])
+                for k in range(self.veclen)
+            ]
+        else:
+            self.colvec = [self.cm.get()] * self.veclen
+            for _ in range(self.veclen):
+                self.cm.step()
+                self.colvec = [self.cm.get()] + self.colvec[:-1]
+        # Scale angle walk cleanly relative to 2 fps without compounding across resets
+        scale = 2.0 / self.preferred_fps if self.preferred_fps > 0 else 1.0
+        mangle_style = "sphere" if self.dim == 3 else "cylinder"
+        self.mangle = ColorMeander(
+            mangle_style,
+            speed=self.base_mangle_steplen * scale,
+            noise=self.base_mangle_noiselev * (scale ** 0.5),
+            loop=numframes if numframes else False,
+        )
 
     def update(self, step):
         if self.fixangle is False:
@@ -279,21 +311,43 @@ class MeanderingSequence(VaryingAngleSequence):
 
 
 class MeanderingTandemSequence(VaryingAngleSequence):
-    def __init__(self, ctr, gap=False, fixangle=False, name="MeanderingTandemSequence"):
+    def __init__(
+        self,
+        ctr,
+        gap=False,
+        fixangle=False,
+        fps=2,
+        frames=800,
+        name="MeanderingTandemSequence",
+    ):
         super(MeanderingTandemSequence, self).__init__(ctr, self.getcolor, 0.0, 1.0, fixangle, name=name)
         self.initialize(1.0)
+        self.base_mangle_steplen = self.mangle.steplen
+        self.base_mangle_noiselev = self.mangle.noiselev
         self.gap = gap
         self.fixangle = fixangle
         self.cm = ColorMeander("sphere")
-        self.init_fps(2)
-        self.preferred_frames = 800
+        self.base_cm_steplen = self.cm.steplen
+        self.base_cm_noiselev = self.cm.noiselev
+        self.init_fps(fps)
+        self.preferred_frames = frames
 
     def reset(self, numframes):
         self.currpos = 0.5
-        if numframes:
-            self.cm.steplen *= 10
-            self.cm.noiselev *= 3
-            self.preferred_fps /= 10
+        scale = 2.0 / self.preferred_fps if self.preferred_fps > 0 else 1.0
+        self.cm = ColorMeander(
+            "sphere",
+            speed=self.base_cm_steplen * scale,
+            noise=self.base_cm_noiselev * (scale ** 0.5),
+            loop=numframes if numframes else False,
+        )
+        mangle_style = "sphere" if self.dim == 3 else "cylinder"
+        self.mangle = ColorMeander(
+            mangle_style,
+            speed=self.base_mangle_steplen * scale,
+            noise=self.base_mangle_noiselev * (scale ** 0.5),
+            loop=numframes if numframes else False,
+        )
 
     def update(self, step):
         if self.fixangle is False:

@@ -13,7 +13,7 @@ Run from the shell as:
 """
 
 from xled_plus.effects import TrajectoryGlowEffect
-from xled_plus.samples.sample_setup_new import setup_control
+from xled_plus.samples.sample_setup import setup_control
 
 # Configurable parameters
 FPS = 18
